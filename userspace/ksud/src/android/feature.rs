@@ -26,6 +26,20 @@ fn on_feature_applied(feature_id: FeatureId, value: u64) {
     {
         log::warn!("failed to ensure sulogd is running after feature init: {err:#}");
     }
+    if feature_id == FeatureId::ProtectPartitions && value != 0 {
+        // The kernel applies forced features itself (boot config, also
+        // on late-load/Jailbreak Mode), so the persisted selection must
+        // be pushed from here or the feature would protect nothing.
+        match protect_partitions::apply_saved() {
+            Ok(count) if count > 0 => {
+                log::info!("protect_partitions: {count} partition(s) selected");
+            }
+            Ok(_) => {}
+            Err(err) => {
+                log::warn!("protect_partitions: failed to apply selection: {err:#}");
+            }
+        }
+    }
 }
 
 fn set_kernel_feature(feature_id: FeatureId, value: u64) -> Result<()> {
@@ -344,11 +358,10 @@ pub fn list_features() {
 pub fn load_config_and_apply() -> Result<()> {
     let features = load_binary_config()?;
 
-    if features.is_empty() {
-        println!("No features found in config file");
-        return Ok(());
-    }
-
+    // apply_config also pushes the protected-partition selection,
+    // which must happen even with an empty feature config (e.g. the
+    // feature is forced by boot config, or this is a late-load run
+    // before any feature was ever toggled).
     apply_config(&features);
     println!("Feature configuration loaded and applied");
     Ok(())
@@ -476,6 +489,12 @@ pub fn init_features() -> Result<()> {
     }
 
     if features.is_empty() {
+        // Still push the protected-partition selection: on late-load
+        // (Jailbreak Mode) this runs right after the module is loaded,
+        // and a forced-on feature must not end up protecting nothing.
+        // The config file is left untouched so persisted values of
+        // module-managed features survive.
+        apply_config(&features);
         log::info!("No features to apply, skipping initialization");
         return Ok(());
     }
