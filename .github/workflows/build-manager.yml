@@ -29,7 +29,7 @@ jobs:
       key_password: ${{ steps.gen.outputs.key_password }}
     steps:
       - name: Generate temporary keystore
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' || github.event.repository.fork
         id: gen
         run: |
           KEYSTORE_PASSWORD=$(openssl rand -hex 32)
@@ -50,7 +50,7 @@ jobs:
           echo "keystore=$(base64 -w 0 pr-key.jks)" >> $GITHUB_OUTPUT
 
       - name: Extract certificate hash and size
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' || github.event.repository.fork
         id: extract
         env:
           STORE_PASS: ${{ steps.gen.outputs.keystore_password }}
@@ -167,7 +167,7 @@ jobs:
           fi
 
       - name: Write key
-        if: ${{ github.event_name == 'workflow_dispatch' || ( github.event_name != 'pull_request') || github.ref_type == 'tag' }}
+        if: github.event_name != 'pull_request' && !github.event.repository.fork
         run: |
           if [ ! -z "${{ secrets.KEYSTORE }}" ]; then
             {
@@ -179,8 +179,8 @@ jobs:
             echo "${{ secrets.KEYSTORE }}" | base64 -d > key.jks
           fi
 
-      - name: Write PR key
-        if: github.event_name == 'pull_request'
+      - name: Write temporary key
+        if: github.event_name == 'pull_request' || github.event.repository.fork
         env:
           PR_KEYSTORE: ${{ needs.prepare.outputs.keystore }}
           PR_KEYSTORE_PASSWORD: ${{ needs.prepare.outputs.keystore_password }}
@@ -209,12 +209,8 @@ jobs:
         run: |
           build_args=("-Pcommit=${{ steps.commit.outputs.COMMIT_SHA }}")
           if [ "${{ github.event_name }}" == "pull_request" ]; then
-            export KSU_PACKAGE_NAME="com.resukisu.resukisu.pr${{github.event.pull_request.number}}"
+            export KSU_PACKAGE_NAME="moe.bakasu.ex.pr${{github.event.pull_request.number}}"
             build_args+=(-PIS_PR_BUILD=true "-PKSU_PACKAGE_NAME=$KSU_PACKAGE_NAME")
-          elif [ "${{ github.ref_type }}" != "tag" ] && [ "${{ github.ref_name }}" != "main" ]; then
-            export KSU_PACKAGE_NAME="com.resukisu.resukisu.dev"
-            export KSU_NAME="BakaSU-DEV"
-            build_args+=("-PKSU_PACKAGE_NAME=$KSU_PACKAGE_NAME" "-PKSU_NAME=$KSU_NAME")
           fi
 
           manager_build_type="${{ matrix.build_type }}"
@@ -312,7 +308,7 @@ jobs:
           PROD_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           PROD_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
+          if [ "${{ github.event_name }}" = "pull_request" ] || [ "${{ github.event.repository.fork }}" = "true" ]; then
             echo "$PR_KEYSTORE" | base64 -d > pr-key.jks
             echo "SIGN_KEYSTORE_FILE=pr-key.jks" >> $GITHUB_ENV
             echo "SIGN_KEY_ALIAS=pr-key" >> $GITHUB_ENV
@@ -358,7 +354,7 @@ jobs:
 
   telegram-bot-api:
     name: Telegram Bot API
-    if: github.event_name != 'pull_request' && github.event_name != 'workflow_call'
+    if: github.event_name != 'pull_request' && github.event_name != 'workflow_call' && !github.event.repository.fork
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -395,7 +391,7 @@ jobs:
 
   upload-telegram:
     needs: [repack-manager, telegram-bot-api]
-    if: github.event_name != 'pull_request' && github.event_name != 'workflow_call'
+    if: github.event_name != 'pull_request' && github.event_name != 'workflow_call' && !github.event.repository.fork
     runs-on: ubuntu-latest
 
     steps:
