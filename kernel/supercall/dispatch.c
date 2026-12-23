@@ -1129,8 +1129,7 @@ static int do_manage_protected_partitions(void __user *arg)
     }
 
     if (cmd.operation == KSU_PROTECT_PARTITIONS_SET) {
-        if (cmd.count &&
-            copy_from_user(entries, (void __user *)(uintptr_t)cmd.entries, cmd.count * sizeof(*entries))) {
+        if (cmd.count && copy_from_user(entries, (void __user *)(uintptr_t)cmd.entries, cmd.count * sizeof(*entries))) {
             ret = -EFAULT;
             goto out;
         }
@@ -1144,8 +1143,7 @@ static int do_manage_protected_partitions(void __user *arg)
         ret = -EFAULT;
         goto out;
     }
-    if (!ret && cmd.count &&
-        copy_to_user((void __user *)(uintptr_t)cmd.entries, entries, cmd.count * sizeof(*entries)))
+    if (!ret && cmd.count && copy_to_user((void __user *)(uintptr_t)cmd.entries, entries, cmd.count * sizeof(*entries)))
         ret = -EFAULT;
 
 out:

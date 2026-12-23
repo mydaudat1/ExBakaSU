@@ -396,7 +396,7 @@ pub fn get_protected_partitions() -> Result<Vec<ProtectedPartition>> {
                 .name
                 .iter()
                 .take_while(|&&c| c != 0)
-                .map(|&c| c as u8)
+                .copied()
                 .collect();
             ProtectedPartition {
                 major: entry.major,

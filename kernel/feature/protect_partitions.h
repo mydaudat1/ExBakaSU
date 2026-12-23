@@ -30,8 +30,7 @@ int ksu_protect_partitions_get(struct ksu_protected_partition *entries, u32 capa
 int ksu_protect_partitions_file_open(struct file *file);
 int ksu_protect_partitions_inode_permission(struct inode *inode, int mask);
 int ksu_protect_partitions_file_permission(struct file *file, int mask);
-int ksu_protect_partitions_mmap_file(struct file *file, unsigned long reqprot, unsigned long prot,
-                                     unsigned long flags);
+int ksu_protect_partitions_mmap_file(struct file *file, unsigned long reqprot, unsigned long prot, unsigned long flags);
 int ksu_protect_partitions_file_mprotect(struct vm_area_struct *vma, unsigned long reqprot, unsigned long prot);
 int ksu_protect_partitions_file_ioctl(struct file *file, unsigned int cmd, unsigned long arg);
 

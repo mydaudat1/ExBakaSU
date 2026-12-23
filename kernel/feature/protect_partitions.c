@@ -124,8 +124,8 @@ static int protect_partitions_check_inode(struct inode *inode, const char *what)
     if (!name[0])
         return 0;
 
-    pr_warn_ratelimited("protect_partitions: blocked %s to %s (%u:%u) by %s (pid %d, uid %u)\n", what, name,
-                        MAJOR(dev), MINOR(dev), current->comm, current->pid, ksu_get_uid_t(current_uid()));
+    pr_warn_ratelimited("protect_partitions: blocked %s to %s (%u:%u) by %s (pid %d, uid %u)\n", what, name, MAJOR(dev),
+                        MINOR(dev), current->comm, current->pid, ksu_get_uid_t(current_uid()));
     return -EROFS;
 }
 
