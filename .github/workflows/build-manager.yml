@@ -25,39 +25,54 @@ jobs:
       expected_size: ${{ steps.extract.outputs.expected_size }}
       expected_hash: ${{ steps.extract.outputs.expected_hash }}
       keystore: ${{ steps.gen.outputs.keystore }}
+      key_alias: ${{ steps.gen.outputs.key_alias }}
       keystore_password: ${{ steps.gen.outputs.keystore_password }}
       key_password: ${{ steps.gen.outputs.key_password }}
     steps:
-      - name: Generate temporary keystore
-        if: github.event_name == 'pull_request' || github.event.repository.fork
+      - name: Prepare signing keystore
         id: gen
+        env:
+          PROD_KEYSTORE: ${{ secrets.KEYSTORE }}
+          PROD_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          PROD_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          PROD_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          KEYSTORE_PASSWORD=$(openssl rand -hex 32)
-          KEY_PASSWORD=$(openssl rand -hex 32)
-          echo "keystore_password=$KEYSTORE_PASSWORD" >> $GITHUB_OUTPUT
-          echo "key_password=$KEY_PASSWORD" >> $GITHUB_OUTPUT
+          if [ "${{ github.event_name }}" != "pull_request" ] && [ -n "$PROD_KEYSTORE" ]; then
+            # Stable release key from repo secrets (also on forks, so the
+            # manager signature stays recognized by the kernel).
+            echo "$PROD_KEYSTORE" | base64 -d > pr-key.jks
+            echo "key_alias=$PROD_KEY_ALIAS" >> $GITHUB_OUTPUT
+            echo "keystore_password=$PROD_KEYSTORE_PASSWORD" >> $GITHUB_OUTPUT
+            echo "key_password=$PROD_KEY_PASSWORD" >> $GITHUB_OUTPUT
+          else
+            echo "key_alias=pr-key" >> $GITHUB_OUTPUT
+            KEYSTORE_PASSWORD=$(openssl rand -hex 32)
+            KEY_PASSWORD=$(openssl rand -hex 32)
+            echo "keystore_password=$KEYSTORE_PASSWORD" >> $GITHUB_OUTPUT
+            echo "key_password=$KEY_PASSWORD" >> $GITHUB_OUTPUT
 
-          keytool -genkeypair \
-            -alias pr-key \
-            -keyalg RSA -keysize 2048 \
-            -validity 1 \
-            -storepass "$KEYSTORE_PASSWORD" \
-            -keypass "$KEY_PASSWORD" \
-            -dname "CN=KernelSU PR Build" \
-            -storetype JKS \
-            -keystore pr-key.jks
+            keytool -genkeypair \
+              -alias pr-key \
+              -keyalg RSA -keysize 2048 \
+              -validity 1 \
+              -storepass "$KEYSTORE_PASSWORD" \
+              -keypass "$KEY_PASSWORD" \
+              -dname "CN=KernelSU PR Build" \
+              -storetype JKS \
+              -keystore pr-key.jks
+          fi
 
           echo "keystore=$(base64 -w 0 pr-key.jks)" >> $GITHUB_OUTPUT
 
       - name: Extract certificate hash and size
-        if: github.event_name == 'pull_request' || github.event.repository.fork
         id: extract
         env:
           STORE_PASS: ${{ steps.gen.outputs.keystore_password }}
+          KEY_ALIAS: ${{ steps.gen.outputs.key_alias }}
         run: |
           # Export DER certificate
           keytool -exportcert \
-            -alias pr-key \
+            -alias "$KEY_ALIAS" \
             -keystore pr-key.jks \
             -storepass "$STORE_PASS" \
             -file pr-cert.der
@@ -183,13 +198,14 @@ jobs:
         if: github.event_name == 'pull_request' || github.event.repository.fork
         env:
           PR_KEYSTORE: ${{ needs.prepare.outputs.keystore }}
+          PR_KEY_ALIAS: ${{ needs.prepare.outputs.key_alias }}
           PR_KEYSTORE_PASSWORD: ${{ needs.prepare.outputs.keystore_password }}
           PR_KEY_PASSWORD: ${{ needs.prepare.outputs.key_password }}
         run: |
           echo "$PR_KEYSTORE" | base64 -d > pr-key.jks
           {
             echo KEYSTORE_PASSWORD="$PR_KEYSTORE_PASSWORD"
-            echo KEY_ALIAS='pr-key'
+            echo KEY_ALIAS="$PR_KEY_ALIAS"
             echo KEY_PASSWORD="$PR_KEY_PASSWORD"
             echo KEYSTORE_FILE='pr-key.jks'
           } >> gradle.properties
@@ -301,6 +317,7 @@ jobs:
       - name: Prepare signing inputs
         env:
           PR_KEYSTORE: ${{ needs.prepare.outputs.keystore }}
+          PR_KEY_ALIAS: ${{ needs.prepare.outputs.key_alias }}
           PR_KEYSTORE_PASSWORD: ${{ needs.prepare.outputs.keystore_password }}
           PR_KEY_PASSWORD: ${{ needs.prepare.outputs.key_password }}
           PROD_KEYSTORE: ${{ secrets.KEYSTORE }}
@@ -311,7 +328,7 @@ jobs:
           if [ "${{ github.event_name }}" = "pull_request" ] || [ "${{ github.event.repository.fork }}" = "true" ]; then
             echo "$PR_KEYSTORE" | base64 -d > pr-key.jks
             echo "SIGN_KEYSTORE_FILE=pr-key.jks" >> $GITHUB_ENV
-            echo "SIGN_KEY_ALIAS=pr-key" >> $GITHUB_ENV
+            echo "SIGN_KEY_ALIAS=$PR_KEY_ALIAS" >> $GITHUB_ENV
             echo "SIGN_KEYSTORE_PASSWORD=$PR_KEYSTORE_PASSWORD" >> $GITHUB_ENV
             echo "SIGN_KEY_PASSWORD=$PR_KEY_PASSWORD" >> $GITHUB_ENV
           else
