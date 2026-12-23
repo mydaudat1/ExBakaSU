@@ -34,6 +34,7 @@ struct sdesc {
 };
 
 static apk_sign_key_t apk_sign_keys[] = {
+    { EXPECTED_SIZE_EXBAKASU, EXPECTED_HASH_EXBAKASU }, /* mydaudat1/ExBakaSU */
     { EXPECTED_SIZE_BAKASU, EXPECTED_HASH_BAKASU }, /* Baka-SU/BakaSU */
 #ifdef EXPECTED_PR_BUILD_SIZE
     { EXPECTED_PR_BUILD_SIZE, EXPECTED_PR_BUILD_HASH }, // PR build random hash
