@@ -174,6 +174,7 @@ fun SettingsPage(
                     SettingsToggle(SettingsSection.PrivilegesStartup, settings.softReboot, Icons.Rounded.RestartAlt),
                     SettingsToggle(SettingsSection.PrivilegesStartup, settings.adbRoot, Icons.Rounded.Adb),
                     SettingsToggle(SettingsSection.PrivilegesStartup, settings.shellSuAdbOnly, Icons.Rounded.VerifiedUser),
+                    SettingsToggle(SettingsSection.PrivilegesStartup, settings.protectPartitions, Icons.Rounded.Shield),
                     SettingsToggle(SettingsSection.MountIsolation, settings.kernelUmount, Icons.Rounded.DoNotDisturbOn),
                     SettingsToggle(SettingsSection.MountIsolation, settings.defaultUmountModules, Icons.Rounded.FolderDelete),
                     SettingsToggle(SettingsSection.LoggingPrivacy, settings.suLog, Icons.AutoMirrored.Rounded.Article),

@@ -8,6 +8,7 @@
 #include <linux/kernel.h>
 #include <linux/uidgid.h>
 
+#include "feature/protect_partitions.h"
 #include "runtime/ksud_boot.h"
 #include "manager/throne_tracker.h"
 #include "compat/kernel_compat.h"
@@ -26,38 +27,37 @@ static int ksu_task_fix_setuid(struct cred *new, const struct cred *old, int fla
 }
 #endif
 
+#if defined(CONFIG_KSU_MANUAL_HOOK_AUTO_INITRC_HOOK) || LINUX_VERSION_CODE < KERNEL_VERSION(5, 10, 0)
 #ifdef CONFIG_KSU_MANUAL_HOOK_AUTO_INITRC_HOOK
 #ifdef KSU_COMPAT_USE_STATIC_KEY
 extern struct static_key_true ksu_init_rc_hook;
 #else
 extern bool ksu_init_rc_hook __read_mostly;
 #endif
-
-#if LINUX_VERSION_CODE < KERNEL_VERSION(4, 2, 0) && !defined(KSU_COMPAT_HAS_LIST_OF_LSM_HOOKS)
-#include <linux/stop_machine.h>
-
-static int ksu_unregister_file_permission(void *data);
 #endif
 
 static int ksu_file_permission(struct file *file, int mask)
 {
+#ifdef CONFIG_KSU_MANUAL_HOOK_AUTO_INITRC_HOOK
 #ifdef KSU_COMPAT_USE_STATIC_KEY
     if (static_branch_unlikely(&ksu_init_rc_hook))
         ksu_handle_initrc(file);
 #else
     if (unlikely(ksu_init_rc_hook))
         ksu_handle_initrc(file);
-    else {
-#if LINUX_VERSION_CODE < KERNEL_VERSION(4, 2, 0) && !defined(KSU_COMPAT_HAS_LIST_OF_LSM_HOOKS)
-        // 4.2- always don't have static key
-        // static key since 4.3
-        // there really unregister file_permission
-        stop_machine(ksu_unregister_file_permission, NULL, NULL);
+    // Note: on < 4.2 this hook used to unregister itself once the
+    // initrc hook was done. It must stay registered now: on < 5.10 it
+    // also carries the protect_partitions write check below.
 #endif
-    }
 #endif
 
+#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 10, 0)
+    // >= 5.10 installs its own file_permission hook by patching the
+    // SELinux LSM slot, in every hook mode.
+    return ksu_protect_partitions_file_permission(file, mask);
+#else
     return 0;
+#endif
 }
 #endif
 
@@ -111,8 +111,17 @@ static struct security_hook_list ksu_hooks[] = {
     LSM_HOOK_INIT(task_fix_setuid, ksu_task_fix_setuid),
 #endif
 
-#ifdef CONFIG_KSU_MANUAL_HOOK_AUTO_INITRC_HOOK
+#if defined(CONFIG_KSU_MANUAL_HOOK_AUTO_INITRC_HOOK) || LINUX_VERSION_CODE < KERNEL_VERSION(5, 10, 0)
     LSM_HOOK_INIT(file_permission, ksu_file_permission),
+#endif
+
+#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 10, 0)
+    // protect_partitions; >= 5.10 patches the SELinux slots instead
+    LSM_HOOK_INIT(file_open, ksu_protect_partitions_file_open),
+    LSM_HOOK_INIT(inode_permission, ksu_protect_partitions_inode_permission),
+    LSM_HOOK_INIT(mmap_file, ksu_protect_partitions_mmap_file),
+    LSM_HOOK_INIT(file_mprotect, ksu_protect_partitions_file_mprotect),
+    LSM_HOOK_INIT(file_ioctl, ksu_protect_partitions_file_ioctl),
 #endif
 
 #ifdef KSU_COMPAT_NO_POST_EXECVE_HOOK
@@ -166,8 +175,6 @@ void __init ksu_lsm_hook_built_in_init(void)
     IF_CONFIG_KSU_MANUAL_HOOK_AUTO_SETUID_HOOK(HOOK_ITEM(task_fix_setuid, ksu_task_fix_setuid,                         \
                                                          (struct cred * new, const struct cred *old, int flags),       \
                                                          (new, old, flags)))                                           \
-    IF_CONFIG_KSU_MANUAL_HOOK_AUTO_INITRC_HOOK(                                                                        \
-        HOOK_ITEM(file_permission, ksu_file_permission, (struct file * file, int mask), (file, mask)))                 \
     IF_KSU_COMPAT_NO_POST_EXECVE_HOOK(                                                                                 \
         HOOK_ITEM(bprm_committed_creds, ksu_handle_bprm_committed_creds, (struct linux_binprm * bprm), (bprm)))        \
     HOOK_ITEM(key_permission, ksu_handle_key_permission, (key_ref_t key_ref, const struct cred *cred, unsigned perm),  \
@@ -187,6 +194,43 @@ void __init ksu_lsm_hook_built_in_init(void)
     }
 
 LSM_HOOK_LIST(GENERATE_LSM_HOOK_DEFS)
+
+// protect_partitions hooks need their return value propagated (the
+// macro above discards it), so they get hand-written wrappers that
+// chain to the original SELinux handler first. mmap_file/file_mprotect
+// are skipped here: their signatures differ on these old kernels.
+static int (*orig_file_permission)(struct file *file, int mask) = NULL;
+static int (*orig_file_open)(struct file *file) = NULL;
+static int (*orig_inode_permission)(struct inode *inode, int mask) = NULL;
+static int (*orig_file_ioctl)(struct file *file, unsigned int cmd, unsigned long arg) = NULL;
+
+static int hook_file_permission(struct file *file, int mask)
+{
+    int ret = orig_file_permission ? orig_file_permission(file, mask) : 0;
+
+    return ret ? ret : ksu_file_permission(file, mask);
+}
+
+static int hook_file_open(struct file *file)
+{
+    int ret = orig_file_open ? orig_file_open(file) : 0;
+
+    return ret ? ret : ksu_protect_partitions_file_open(file);
+}
+
+static int hook_inode_permission(struct inode *inode, int mask)
+{
+    int ret = orig_inode_permission ? orig_inode_permission(inode, mask) : 0;
+
+    return ret ? ret : ksu_protect_partitions_inode_permission(inode, mask);
+}
+
+static int hook_file_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
+{
+    int ret = orig_file_ioctl ? orig_file_ioctl(file, cmd, arg) : 0;
+
+    return ret ? ret : ksu_protect_partitions_file_ioctl(file, cmd, arg);
+}
 
 setprocattr_fn ksu_orig_setprocattr;
 inode_setxattr_fn ksu_orig_setxattr;
@@ -223,6 +267,15 @@ static int ksu_register_lsm_hook(void *data)
     struct security_operations *ops = (struct security_operations *)selinux_ops_addr;
 
     LSM_HOOK_LIST(ASSIGN_ORIG_AND_HOOK)
+
+    orig_file_permission = ops->file_permission;
+    ops->file_permission = hook_file_permission;
+    orig_file_open = ops->file_open;
+    ops->file_open = hook_file_open;
+    orig_inode_permission = ops->inode_permission;
+    ops->inode_permission = hook_inode_permission;
+    orig_file_ioctl = ops->file_ioctl;
+    ops->file_ioctl = hook_file_ioctl;
     return 0;
 }
 #undef ASSIGN_ORIG_AND_HOOK

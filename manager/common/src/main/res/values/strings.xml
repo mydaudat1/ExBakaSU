@@ -91,6 +91,15 @@
     <string name="settings_adb_root_summary">Run adbd daemon with root privileges</string>
     <string name="settings_shell_su_adb_only">Restrict shell root to ADB</string>
     <string name="settings_shell_su_adb_only_summary">Enable additional checks for shells: Only shell processes initiated by adbd or a KernelSU root process can obtain root access</string>
+    <string name="settings_protect_partitions">Protect selected partitions</string>
+    <string name="settings_protect_partitions_summary">Driver blocks raw writes to the selected partitions, including from root, flashing tools and OTA</string>
+    <string name="protect_partitions_manager">Select partitions</string>
+    <string name="protect_partitions_manager_summary">Choose any partitions to protect, not just system partitions</string>
+    <string name="protect_partitions_warning">While protection is on, opening a selected partition for writing, writing to it directly, or issuing mutating ioctls (discard, zeroout, partition-table edits) fails with a read-only error, even for root. Turn protection off before flashing or updating a selected partition. Writes through a mounted filesystem are not affected.</string>
+    <string name="protect_partitions_search">Search partitions</string>
+    <string name="protect_partitions_selected_count">%1$d selected</string>
+    <string name="protect_partitions_saved">Partition selection saved</string>
+    <string name="protect_partitions_empty">No partitions found</string>
     <string name="settings_selinux_hide">Hide SELinux modification</string>
     <string name="settings_selinux_hide_summary">Prevent applications from detecting SELinux modifications</string>
     <string name="settings_selinux_hide_reboot_required">Reboot to take effect</string>
@@ -828,7 +837,7 @@
     <string name="susfs_sus_path_uid_filter_description">Select apps that can see paths hidden by SUSFS. Other ordinary apps cannot see these paths. Only app UIDs 10000–19999 can be selected. Changes take effect immediately and are restored after reboot. Apps sharing a UID are affected together.</string>
     <string name="susfs_uid_filter_search">Search apps</string>
     <string name="susfs_uid_filter_loading">Loading apps…</string>
-    <string name="project_url" translatable="false">https://github.com/Baka-SU/BakaSU</string>
+    <string name="project_url" translatable="false">https://github.com/mydaudat1/ExBakaSU</string>
     <string name="app_version" translatable="false">%1$s (%2$d)</string>
     <string name="palette_tonal_spot" translatable="false">Tonal Spot</string>
     <string name="palette_neutral" translatable="false">Neutral</string>

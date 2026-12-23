@@ -27,6 +27,7 @@ import org.bakasu.bakasu.domain.usecase.GetPlatformFeatureStatusUseCase
 import org.bakasu.bakasu.domain.usecase.LoadSettingsPlatformUseCase
 import org.bakasu.bakasu.domain.usecase.SetDefaultUmountModulesUseCase
 import org.bakasu.bakasu.domain.usecase.SetKernelUmountEnabledUseCase
+import org.bakasu.bakasu.domain.usecase.SetProtectPartitionsEnabledUseCase
 import org.bakasu.bakasu.domain.usecase.SetSelinuxHideEnabledUseCase
 import org.bakasu.bakasu.domain.usecase.SetShellSuAdbOnlyEnabledUseCase
 import org.bakasu.bakasu.domain.usecase.SetSuEnabledUseCase
@@ -102,6 +103,8 @@ data class SettingsUiState(
     val isAdbRootEnabled: Boolean = false,
     val shellSuAdbOnlyStatus: String = "",
     val isShellSuAdbOnlyEnabled: Boolean = false,
+    val protectPartitionsStatus: String = "",
+    val isProtectPartitionsEnabled: Boolean = false,
     val sulogStatus: String = "",
     val isSuLogEnabled: Boolean = false,
     val selinuxHideStatus: String = "",
@@ -154,6 +157,7 @@ sealed interface SettingsUiAction {
     data class SetSelinuxHide(val enabled: Boolean) : SettingsUiAction
     data class SetAdbRoot(val enabled: Boolean) : SettingsUiAction
     data class SetShellSuAdbOnly(val enabled: Boolean) : SettingsUiAction
+    data class SetProtectPartitions(val enabled: Boolean) : SettingsUiAction
     data class SetSuLog(val enabled: Boolean) : SettingsUiAction
     data class SetDefaultUmountModules(val enabled: Boolean) : SettingsUiAction
     data class SetUseSoftReboot(val enabled: Boolean) : SettingsUiAction
@@ -176,6 +180,7 @@ class SettingsViewModel(
     private val setSuEnabled: SetSuEnabledUseCase,
     private val setKernelUmountEnabled: SetKernelUmountEnabledUseCase,
     private val setShellSuAdbOnlyEnabled: SetShellSuAdbOnlyEnabledUseCase,
+    private val setProtectPartitionsEnabled: SetProtectPartitionsEnabledUseCase,
     private val setSuLogEnabled: ConfigureSuLogUseCase,
     private val setSelinuxHideEnabled: SetSelinuxHideEnabledUseCase,
     private val setDefaultUmountModules: SetDefaultUmountModulesUseCase,
@@ -234,6 +239,12 @@ class SettingsViewModel(
                         platform.shellSuAdbOnlyValue == 1L
                     } else {
                         platform.shellSuAdbOnlyPersistValue == 1L
+                    },
+                    protectPartitionsStatus = platform.protectPartitionsStatus,
+                    isProtectPartitionsEnabled = if (platform.protectPartitionsStatus == "forced") {
+                        platform.protectPartitionsValue == 1L
+                    } else {
+                        platform.protectPartitionsPersistValue == 1L
                     },
                     sulogStatus = platform.sulogStatus,
                     isSuLogEnabled = if (platform.sulogStatus == "forced") {
@@ -429,6 +440,14 @@ class SettingsViewModel(
         }
     }
 
+    fun handleProtectPartitionsChange(checked: Boolean) {
+        viewModelScope.launch {
+            if (setProtectPartitionsEnabled(checked)) {
+                mutableState.update { it.copy(isProtectPartitionsEnabled = checked) }
+            }
+        }
+    }
+
     fun handleSuLogChange(checked: Boolean) {
         viewModelScope.launch {
             if (setSuLogEnabled(checked)) mutableState.update { it.copy(isSuLogEnabled = checked) }
@@ -543,6 +562,8 @@ class SettingsViewModel(
             is SettingsUiAction.SetAdbRoot -> handleAdbRootChange(action.enabled)
 
             is SettingsUiAction.SetShellSuAdbOnly -> handleShellSuAdbOnlyChange(action.enabled)
+
+            is SettingsUiAction.SetProtectPartitions -> handleProtectPartitionsChange(action.enabled)
 
             is SettingsUiAction.SetSuLog -> handleSuLogChange(action.enabled)
 

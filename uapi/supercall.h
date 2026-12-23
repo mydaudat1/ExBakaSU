@@ -21,7 +21,8 @@
 // 5: add EVENT_SERVICES with a start/skip result
 // 6: add KSU_IOCTL_LOOKUP_SYMBOLS and KSU_GET_INFO_FLAG_PREINIT; modules.rc and preinit may live under /metadata/vold/ksu
 // 7: UID policy snapshots and change notifications
-static const __u32 KERNEL_SU_UAPI_VERSION = 7;
+// 8: KSU_FEATURE_PROTECT_PARTITIONS + KSU_IOCTL_MANAGE_PROTECTED_PARTITIONS
+static const __u32 KERNEL_SU_UAPI_VERSION = 8;
 
 /* Magic numbers for reboot hook to install fd */
 DEFINE_KSU_UAPI_CONST(__u32, KSU_INSTALL_MAGIC1, 0xDEADBEEF)
@@ -276,6 +277,48 @@ struct ksu_get_kernel_patch_implement {
     __u8 type; // Output: Current Kernel Patch Implement
 };
 
+/*
+ * Protect selected partitions (KSU_FEATURE_PROTECT_PARTITIONS).
+ *
+ * Userspace selects any set of block-device partitions (not limited to
+ * system partitions: boot, vbmeta, persist, modem, userdata, a whole
+ * disk, an external card, ...). While the feature is enabled the driver
+ * refuses raw writes to them at the LSM layer: opening the device node
+ * for writing, write()/truncate() through an already-open fd, writable
+ * mmap/mprotect, and mutating ioctls (discard/zeroout/partition-table
+ * edits/passthrough commands) all fail with -EROFS, for root as well.
+ * Writing to the parent whole-disk device of a protected partition is
+ * refused too, since it would overwrite the partition. Writes through a
+ * mounted filesystem on the partition are not affected.
+ *
+ * A partition is identified by its device number; @name is only a label
+ * kept for listing (typically the /dev/block/by-name name). The list is
+ * replaced atomically on SET and may be changed at any time, whether or
+ * not the feature is currently enabled.
+ */
+DEFINE_KSU_UAPI_CONST(__u32, KSU_PROTECTED_PARTITIONS_MAX, 256)
+DEFINE_KSU_UAPI_CONST(__u32, KSU_PROTECTED_PARTITION_NAME_LEN, 64)
+
+DEFINE_KSU_UAPI_CONST(__u8, KSU_PROTECT_PARTITIONS_GET, 0)
+DEFINE_KSU_UAPI_CONST(__u8, KSU_PROTECT_PARTITIONS_SET, 1)
+DEFINE_KSU_UAPI_CONST(__u8, KSU_PROTECT_PARTITIONS_CLEAR, 2)
+
+struct ksu_protected_partition {
+    __u32 major; /* Input/Output: block device major */
+    __u32 minor; /* Input/Output: block device minor */
+    __u32 disk_major; /* Input/Output: parent whole-disk major, 0 = same device */
+    __u32 disk_minor; /* Input/Output: parent whole-disk minor */
+    char name[64]; /* Input/Output: label, NUL-terminated */
+};
+
+struct ksu_manage_protected_partitions_cmd {
+    __u8 operation; /* Input: KSU_PROTECT_PARTITIONS_* */
+    __u8 reserved[3]; /* Input: must be 0 */
+    __u32 count; /* Input: entries capacity (GET) / entries to set (SET);
+                    Output: entries in the current list */
+    __aligned_u64 entries; /* Input: pointer to ksu_protected_partition array */
+};
+
 /* IOCTL command definitions */
 DEFINE_KSU_UAPI_CONST(__u32, KSU_IOCTL_GRANT_ROOT, _IOC(_IOC_NONE, 'K', 1, 0))
 DEFINE_KSU_UAPI_CONST(__u32, KSU_IOCTL_GET_INFO, _IOR('K', 2, struct ksu_get_info_cmd))
@@ -317,6 +360,7 @@ DEFINE_KSU_UAPI_CONST(__u32, KSU_IOCTL_DYNAMIC_MANAGER, _IOC(_IOC_READ | _IOC_WR
 // 104 = old get_managers, deprecated
 DEFINE_KSU_UAPI_CONST(__u32, KSU_IOCTL_GET_MANAGERS, _IOC(_IOC_READ | _IOC_WRITE, 'K', 105, 0))
 DEFINE_KSU_UAPI_CONST(__u32, KSU_IOCTL_GET_KERNEL_PATCH_IMPLEMENT, _IOC(_IOC_READ, 'K', 106, 0))
+DEFINE_KSU_UAPI_CONST(__u32, KSU_IOCTL_MANAGE_PROTECTED_PARTITIONS, _IOC(_IOC_READ | _IOC_WRITE, 'K', 107, 0))
 // 200 = MANAGE_KPM,deprecated
 #undef DEFINE_KSU_UAPI_CONST
 #endif

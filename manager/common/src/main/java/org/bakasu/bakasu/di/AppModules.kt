@@ -100,6 +100,7 @@ import org.bakasu.bakasu.domain.usecase.GetModuleReleaseDetailsUseCase
 import org.bakasu.bakasu.domain.usecase.GetModuleUpdateChangelogUseCase
 import org.bakasu.bakasu.domain.usecase.GetPlatformFeatureStatusUseCase
 import org.bakasu.bakasu.domain.usecase.GetProfileTemplateUseCase
+import org.bakasu.bakasu.domain.usecase.GetProtectablePartitionsUseCase
 import org.bakasu.bakasu.domain.usecase.GetSuSFSStatusUseCase
 import org.bakasu.bakasu.domain.usecase.GetSuperUserAppGroupUseCase
 import org.bakasu.bakasu.domain.usecase.ImportAllowlistUseCase
@@ -159,6 +160,8 @@ import org.bakasu.bakasu.domain.usecase.SetKernelUmountEnabledUseCase
 import org.bakasu.bakasu.domain.usecase.SetManualDynamicManagerUseCase
 import org.bakasu.bakasu.domain.usecase.SetModuleEnabledUseCase
 import org.bakasu.bakasu.domain.usecase.SetModuleRemovedUseCase
+import org.bakasu.bakasu.domain.usecase.SetProtectPartitionsEnabledUseCase
+import org.bakasu.bakasu.domain.usecase.SetProtectedPartitionsUseCase
 import org.bakasu.bakasu.domain.usecase.SetSelinuxHideEnabledUseCase
 import org.bakasu.bakasu.domain.usecase.SetShellSuAdbOnlyEnabledUseCase
 import org.bakasu.bakasu.domain.usecase.SetSuEnabledUseCase
@@ -183,6 +186,7 @@ import org.bakasu.bakasu.ui.viewmodel.MainIntentViewModel
 import org.bakasu.bakasu.ui.viewmodel.ModuleDetailViewModel
 import org.bakasu.bakasu.ui.viewmodel.ModuleRepoViewModel
 import org.bakasu.bakasu.ui.viewmodel.ModuleViewModel
+import org.bakasu.bakasu.ui.viewmodel.ProtectPartitionsViewModel
 import org.bakasu.bakasu.ui.viewmodel.RepositorySourcesViewModel
 import org.bakasu.bakasu.ui.viewmodel.SettingsViewModel
 import org.bakasu.bakasu.ui.viewmodel.SuSFSViewModel
@@ -340,6 +344,9 @@ val useCaseModule = module {
     factoryOf(::SetSuEnabledUseCase)
     factoryOf(::SetKernelUmountEnabledUseCase)
     factoryOf(::SetShellSuAdbOnlyEnabledUseCase)
+    factoryOf(::SetProtectPartitionsEnabledUseCase)
+    factoryOf(::GetProtectablePartitionsUseCase)
+    factoryOf(::SetProtectedPartitionsUseCase)
     factoryOf(::ConfigureSuLogUseCase)
     factoryOf(::SetSelinuxHideEnabledUseCase)
     factoryOf(::SetDefaultUmountModulesUseCase)
@@ -464,6 +471,7 @@ val viewModelModule = module {
     viewModelOf(::DynamicManagerViewModel)
     viewModelOf(::FlashViewModel)
     viewModelOf(::UmountManagerScreenViewModel)
+    viewModelOf(::ProtectPartitionsViewModel)
     viewModel { parameters ->
         ExecuteModuleActionViewModel(
             moduleId = parameters[0],

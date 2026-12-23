@@ -169,6 +169,10 @@ sealed interface Route :
 
     @Parcelize
     @Serializable
+    data object ProtectPartitions : Route
+
+    @Parcelize
+    @Serializable
     data object DynamicManager : Route
 
     @Parcelize

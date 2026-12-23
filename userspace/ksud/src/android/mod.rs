@@ -9,6 +9,7 @@ mod late_load;
 mod module;
 mod preinit;
 mod profile;
+pub mod protect_partitions;
 pub(crate) mod resetprop;
 mod restorecon;
 mod sepolicy;

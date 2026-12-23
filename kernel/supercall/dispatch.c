@@ -26,6 +26,7 @@
 #include "runtime/ksud.h"
 #include "runtime/ksud_boot.h"
 #include "feature/kernel_umount.h"
+#include "feature/protect_partitions.h"
 #include "compat/kernel_compat.h"
 #include "manager/manager_identity.h"
 #include "selinux/selinux.h"
@@ -1093,6 +1094,65 @@ static int do_get_managers(void __user *arg)
     return 0;
 }
 
+// 107. MANAGE_PROTECTED_PARTITIONS - get/set/clear the partition list
+// guarded by KSU_FEATURE_PROTECT_PARTITIONS
+static int do_manage_protected_partitions(void __user *arg)
+{
+    struct ksu_manage_protected_partitions_cmd cmd;
+    struct ksu_protected_partition *entries = NULL;
+    int ret = 0;
+
+    if (copy_from_user(&cmd, arg, sizeof(cmd)))
+        return -EFAULT;
+    if (cmd.reserved[0] || cmd.reserved[1] || cmd.reserved[2])
+        return -EINVAL;
+
+    switch (cmd.operation) {
+    case KSU_PROTECT_PARTITIONS_CLEAR:
+        return ksu_protect_partitions_set(NULL, 0);
+    case KSU_PROTECT_PARTITIONS_SET:
+    case KSU_PROTECT_PARTITIONS_GET:
+        break;
+    default:
+        return -EINVAL;
+    }
+
+    if (cmd.count > KSU_PROTECTED_PARTITIONS_MAX)
+        return -EINVAL;
+    if (cmd.count && !cmd.entries)
+        return -EINVAL;
+
+    if (cmd.count) {
+        entries = kmalloc_array(cmd.count, sizeof(*entries), GFP_KERNEL);
+        if (!entries)
+            return -ENOMEM;
+    }
+
+    if (cmd.operation == KSU_PROTECT_PARTITIONS_SET) {
+        if (cmd.count &&
+            copy_from_user(entries, (void __user *)(uintptr_t)cmd.entries, cmd.count * sizeof(*entries))) {
+            ret = -EFAULT;
+            goto out;
+        }
+        ret = ksu_protect_partitions_set(entries, cmd.count);
+        goto out;
+    }
+
+    // GET: report the required count even when the buffer is too small.
+    ret = ksu_protect_partitions_get(entries, cmd.count, &cmd.count);
+    if (copy_to_user(arg, &cmd, sizeof(cmd))) {
+        ret = -EFAULT;
+        goto out;
+    }
+    if (!ret && cmd.count &&
+        copy_to_user((void __user *)(uintptr_t)cmd.entries, entries, cmd.count * sizeof(*entries)))
+        ret = -EFAULT;
+
+out:
+    kfree(entries);
+    return ret;
+}
+
 static int do_get_kernel_patch_implement(void __user *arg)
 {
     struct ksu_get_kernel_patch_implement cmd = { 0 };
@@ -1409,6 +1469,12 @@ static const struct ksu_ioctl_cmd_map ksu_ioctl_handlers[] = {
         .name = "GET_KERNEL_PATCH_IMPLEMENT", 
         .handler = do_get_kernel_patch_implement, 
         .perm_check = manager_or_root 
+    },
+    {
+        .cmd = KSU_IOCTL_MANAGE_PROTECTED_PARTITIONS,
+        .name = "MANAGE_PROTECTED_PARTITIONS",
+        .handler = do_manage_protected_partitions,
+        .perm_check = manager_or_root
     },
     { 
         .cmd = 0, 

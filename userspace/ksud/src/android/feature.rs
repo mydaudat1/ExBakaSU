@@ -10,7 +10,7 @@ use const_format::concatcp;
 
 use crate::feature_id::{FeatureId, parse_feature_id};
 use crate::{
-    android::{ksucalls, module, sulog},
+    android::{ksucalls, module, protect_partitions, sulog},
     defs,
 };
 
@@ -29,6 +29,11 @@ fn on_feature_applied(feature_id: FeatureId, value: u64) {
 }
 
 fn set_kernel_feature(feature_id: FeatureId, value: u64) -> Result<()> {
+    if feature_id == FeatureId::ProtectPartitions && value != 0 {
+        // Push the persisted selection first, so enabling never opens a
+        // window where the feature is on but protects nothing.
+        protect_partitions::apply_saved()?;
+    }
     crate::android::ksucalls::set_feature(feature_id as u32, value)
         .with_context(|| format!("Failed to set feature {} to {value}", feature_id.name()))?;
 
@@ -128,6 +133,17 @@ pub fn save_binary_config(features: &HashMap<u32, u64>) -> Result<()> {
 
 pub fn apply_config(features: &HashMap<u32, u64>) {
     log::info!("Applying feature configuration to kernel...");
+
+    // The protected-partition list lives outside the feature config;
+    // push it before any feature switch below (and even when the
+    // switch is forced by boot config, where set is skipped).
+    match protect_partitions::apply_saved() {
+        Ok(count) if count > 0 => {
+            log::info!("protect_partitions: {count} partition(s) selected");
+        }
+        Ok(_) => {}
+        Err(err) => log::warn!("protect_partitions: failed to apply selection: {err:#}"),
+    }
 
     let mut applied = 0;
     for (&id, &value) in features {

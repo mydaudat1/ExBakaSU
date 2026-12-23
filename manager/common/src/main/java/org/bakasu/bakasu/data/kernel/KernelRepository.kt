@@ -86,6 +86,10 @@ class KernelRepository(
         ksuCliRepository.execKsud("feature set shell_su_adb_only ${if (enabled) 1 else 0}", true)
     }
 
+    suspend fun setProtectPartitionsEnabled(enabled: Boolean): Boolean = saveFeature {
+        ksuCliRepository.execKsud("feature set protect_partitions ${if (enabled) 1 else 0}", true)
+    }
+
     suspend fun setSuLogEnabled(enabled: Boolean): Boolean = saveFeature {
         Natives.setSuLogEnabled(enabled)
     }

@@ -225,6 +225,15 @@ class SettingsPlatformRepository(
             shellSuAdbOnlyValue = runCatching {
                 ksuCliRepository.getFeatureValue("shell_su_adb_only")
             }.getOrNull(),
+            protectPartitionsStatus = runCatching {
+                ksuCliRepository.getFeatureStatus("protect_partitions")
+            }.getOrDefault(""),
+            protectPartitionsPersistValue = runCatching {
+                ksuCliRepository.getFeaturePersistValue("protect_partitions")
+            }.getOrNull(),
+            protectPartitionsValue = runCatching {
+                ksuCliRepository.getFeatureValue("protect_partitions")
+            }.getOrNull(),
             sulogStatus = runCatching {
                 ksuCliRepository.getFeatureStatus("sulog")
             }.getOrDefault(""),

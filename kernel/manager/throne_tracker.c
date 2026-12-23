@@ -155,7 +155,7 @@ FILLDIR_RETURN_TYPE my_actor(MY_ACTOR_CTX_ARG, const char *name, int namelen, lo
         }
 
         // always allow these packages
-        if (!strcmp(pkg, "com.resukisu.resukisu") || !strcmp(pkg, "com.resukisu.resukisu.dev"))
+        if (!strcmp(pkg, "moe.bakasu.ex") || !strcmp(pkg, "moe.bakasu.ex.debug"))
             goto write_candidate_path;
 
 #ifdef KSU_MANAGER_PACKAGE

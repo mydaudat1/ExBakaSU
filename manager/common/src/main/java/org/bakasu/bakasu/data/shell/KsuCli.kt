@@ -26,6 +26,7 @@ import org.bakasu.bakasu.data.module.registry.DownloadVerificationException
 import org.bakasu.bakasu.data.module.registry.RegistryDownloadStore
 import org.bakasu.bakasu.data.module.registry.copyForInstall
 import org.bakasu.bakasu.domain.model.LkmSelection
+import org.bakasu.bakasu.domain.model.ProtectedPartition
 import org.bakasu.bakasu.parseKmi
 import org.json.JSONArray
 import org.json.JSONObject
@@ -579,6 +580,37 @@ class KsuCliRepository(context: Context) {
         val cmd = "boot-info available-partitions"
         val out = shell.newJob().add("${getKsuDaemonPath()} $cmd").to(ArrayList(), null).exec().out
         out.filter { it.isNotBlank() }.map { it.trim() }
+    }
+
+    /** Every partition on the device, with its current selection state. */
+    suspend fun getProtectablePartitions(): List<ProtectedPartition> = withContext(Dispatchers.IO) {
+        val shell = getRootShell()
+        val out = shell.newJob()
+            .add("${getKsuDaemonPath()} kernel protect-partitions list")
+            .to(ArrayList(), null)
+            .exec()
+            .out
+        out.mapNotNull { line ->
+            val fields = line.split('\t')
+            if (fields.size != 5) return@mapNotNull null
+            ProtectedPartition(
+                name = fields[0],
+                path = fields[1],
+                device = fields[2],
+                sizeBytes = fields[3].toLongOrNull() ?: 0L,
+                selected = fields[4] == "1",
+            )
+        }
+    }
+
+    /** Replace the protected-partition selection (empty clears it). */
+    suspend fun setProtectedPartitions(names: List<String>): Boolean = withContext(Dispatchers.IO) {
+        if (names.isEmpty()) {
+            execKsud("kernel protect-partitions clear", true)
+        } else {
+            val args = names.joinToString(" ") { shellQuote(it) }
+            execKsud("kernel protect-partitions set $args", true)
+        }
     }
 
     fun hasMagisk(): Boolean {

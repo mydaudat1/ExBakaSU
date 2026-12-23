@@ -53,6 +53,7 @@ import androidx.compose.material.icons.twotone.Science
 import androidx.compose.material.icons.twotone.Security
 import androidx.compose.material.icons.twotone.Settings
 import androidx.compose.material.icons.twotone.Share
+import androidx.compose.material.icons.twotone.Shield
 import androidx.compose.material.icons.twotone.Update
 import androidx.compose.material.icons.twotone.VerifiedUser
 import androidx.compose.material3.AlertDialog
@@ -291,6 +292,44 @@ fun SettingsPage(bottomPadding: Dp) {
                                     settingsViewModel.dispatch(SettingsUiAction.SetShellSuAdbOnly(enabled))
                                 },
                             )
+                        }
+
+                        expandableItem(
+                            expanded = true,
+                            topContent = {
+                                val protectSummary = when (uiState.protectPartitionsStatus) {
+                                    "unsupported" -> stringResource(id = R.string.feature_status_unsupported_summary)
+                                    "managed" -> stringResource(id = R.string.feature_status_managed_summary)
+                                    "forced" -> stringResource(id = R.string.feature_status_forced_summary)
+                                    else -> stringResource(id = R.string.settings_protect_partitions_summary)
+                                }
+                                SettingsSwitchWidget(
+                                    icon = Icons.TwoTone.Shield,
+                                    title = stringResource(id = R.string.settings_protect_partitions),
+                                    description = protectSummary,
+                                    enabled = uiState.protectPartitionsStatus == "supported",
+                                    checked = uiState.isProtectPartitionsEnabled,
+                                    onCheckedChange = { enabled ->
+                                        settingsViewModel.dispatch(
+                                            SettingsUiAction.SetProtectPartitions(enabled),
+                                        )
+                                    },
+                                )
+                            },
+                        ) {
+                            item(topPadding = 1.dp) {
+                                SettingsJumpPageWidget(
+                                    icon = Icons.TwoTone.Shield,
+                                    title = stringResource(R.string.protect_partitions_manager),
+                                    description = stringResource(
+                                        R.string.protect_partitions_manager_summary,
+                                    ),
+                                    enabled = uiState.protectPartitionsStatus == "supported",
+                                    onClick = {
+                                        navigator.push(Route.ProtectPartitions)
+                                    },
+                                )
+                            }
                         }
 
                         item {
