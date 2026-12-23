@@ -367,6 +367,7 @@ pub fn set_protected_partitions(partitions: &[ProtectedPartition]) -> Result<()>
 }
 
 /// Read the driver's current protected-partition list.
+#[allow(clippy::unnecessary_cast)] // c_char signedness differs per arch
 pub fn get_protected_partitions() -> Result<Vec<ProtectedPartition>> {
     let mut entries = vec![
         uapi::ksu_protected_partition {
@@ -396,7 +397,8 @@ pub fn get_protected_partitions() -> Result<Vec<ProtectedPartition>> {
                 .name
                 .iter()
                 .take_while(|&&c| c != 0)
-                .copied()
+                // c_char is u8 on aarch64 but i8 on x86_64.
+                .map(|&c| c as u8)
                 .collect();
             ProtectedPartition {
                 major: entry.major,
