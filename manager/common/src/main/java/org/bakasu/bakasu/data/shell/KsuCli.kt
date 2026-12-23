@@ -174,8 +174,15 @@ class KsuCliRepository(context: Context) {
         val out = shell.newJob()
             .add("${getKsuDaemonPath()} debug get-sign ${shellQuote(packageResourcePath)}")
             .to(ArrayList<String>(), null).exec().out
-        out.firstOrNull()?.trim()
-            .orEmpty() == "size: 0x377, hash: d3469712b6214462764a1d8d3e5cbe1d6819a0b629791b9f4101867821f1df64"
+        // Keep in sync with apk_sign_keys in kernel/manager/apk_sign.c
+        // (EXPECTED_* in kernel/manager/manager_sign.h). ksud prints the
+        // certificate size with {:#x}, so 0x02f7 appears as 0x2f7.
+        out.firstOrNull()?.trim().orEmpty() in setOf(
+            // mydaudat1/ExBakaSU (fork release key)
+            "size: 0x2f7, hash: be35ef3c3670250a366b0dfeb3b714d06620253d2ef72ee4720ebf669e614121",
+            // Baka-SU/BakaSU (upstream)
+            "size: 0x377, hash: d3469712b6214462764a1d8d3e5cbe1d6819a0b629791b9f4101867821f1df64",
+        )
     }
 
     suspend fun getFeatureStatus(feature: String): String = withContext(Dispatchers.IO) {
