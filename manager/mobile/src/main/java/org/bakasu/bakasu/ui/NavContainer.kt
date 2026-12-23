@@ -94,6 +94,7 @@ import org.bakasu.bakasu.ui.screen.ExecuteModuleActionScreen
 import org.bakasu.bakasu.ui.screen.FlashIt
 import org.bakasu.bakasu.ui.screen.FlashScreen
 import org.bakasu.bakasu.ui.screen.InstallScreen
+import org.bakasu.bakasu.ui.screen.ProtectPartitionsScreen
 import org.bakasu.bakasu.ui.screen.ScriptRunScreen
 import org.bakasu.bakasu.ui.screen.SulogScreen
 import org.bakasu.bakasu.ui.screen.TemplateEditorScreen
@@ -610,6 +611,17 @@ fun NavContainer(
                     useBlur = useBlur,
                 ) {
                     UmountManagerScreen()
+                }
+            }
+            entry<Route.ProtectPartitions>(swipeDismiss = swipeBackDirection) {
+                ManagerNavEntry(
+                    interceptPredictiveBack = interceptPredictiveBack,
+                    onBack = onBack,
+                    themeConfig = themeConfig,
+                    backgroundRenderState = backgroundRenderState,
+                    useBlur = useBlur,
+                ) {
+                    ProtectPartitionsScreen()
                 }
             }
             entry<Route.DynamicManager>(swipeDismiss = swipeBackDirection) {

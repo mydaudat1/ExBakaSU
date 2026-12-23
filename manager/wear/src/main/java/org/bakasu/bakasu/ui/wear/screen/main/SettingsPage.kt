@@ -22,6 +22,7 @@ import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Update
 import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.runtime.Composable
@@ -174,6 +175,7 @@ fun SettingsPage(
                     SettingsToggle(SettingsSection.PrivilegesStartup, settings.softReboot, Icons.Rounded.RestartAlt),
                     SettingsToggle(SettingsSection.PrivilegesStartup, settings.adbRoot, Icons.Rounded.Adb),
                     SettingsToggle(SettingsSection.PrivilegesStartup, settings.shellSuAdbOnly, Icons.Rounded.VerifiedUser),
+                    SettingsToggle(SettingsSection.PrivilegesStartup, settings.protectPartitions, Icons.Rounded.Shield),
                     SettingsToggle(SettingsSection.MountIsolation, settings.kernelUmount, Icons.Rounded.DoNotDisturbOn),
                     SettingsToggle(SettingsSection.MountIsolation, settings.defaultUmountModules, Icons.Rounded.FolderDelete),
                     SettingsToggle(SettingsSection.LoggingPrivacy, settings.suLog, Icons.AutoMirrored.Rounded.Article),

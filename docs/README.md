@@ -21,6 +21,7 @@ A [`tiann/KernelSU`](https://github.com/tiann/KernelSU)'s downstream, added some
 4. Support non-GKI and GKI 1.0
 5. Tweaks to the manager theme and the built-in susfs management tool.
 6. Multi manager support, for default [Official KernelSU](https://github.com/tiann/KernelSU)/[KOWSU](https://github.com/KOWX712/KernelSU) is supported work as manager with BakaSU's kernel
+7. Protect selected partitions: the driver blocks raw writes to any partitions you select (not just system partitions), toggleable at runtime from the manager or `ksud kernel protect-partitions`
 
 ## Compatibility Status
 

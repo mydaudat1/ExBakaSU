@@ -89,6 +89,15 @@
     <string name="settings_adb_root_summary">以 root 权限运行 adbd 守护进程</string>
     <string name="settings_shell_su_adb_only">限制 Shell 仅可通过 ADB 获取 Root</string>
     <string name="settings_shell_su_adb_only_summary">启用对 Shell 的额外检查：仅由 adbd 或 KernelSU Root 进程启动的 shell 进程可获取 Root</string>
+    <string name="settings_protect_partitions">保护所选分区</string>
+    <string name="settings_protect_partitions_summary">驱动将阻止对所选分区的原始写入，包括来自 Root、刷机工具和 OTA 的写入</string>
+    <string name="protect_partitions_manager">选择分区</string>
+    <string name="protect_partitions_manager_summary">选择任意要保护的分区，不限于系统分区</string>
+    <string name="protect_partitions_warning">保护开启时，以写入方式打开所选分区、直接写入或发出修改类 ioctl（discard、zeroout、分区表修改）都会以只读错误失败，即使是 Root 也不例外。刷写或更新所选分区前请先关闭保护。通过已挂载文件系统的写入不受影响。</string>
+    <string name="protect_partitions_search">搜索分区</string>
+    <string name="protect_partitions_selected_count">已选 %1$d 个</string>
+    <string name="protect_partitions_saved">分区选择已保存</string>
+    <string name="protect_partitions_empty">未找到分区</string>
     <string name="settings_selinux_hide">隐藏 SELinux 修改</string>
     <string name="settings_selinux_hide_summary">阻止应用检测 SELinux 修改</string>
     <string name="settings_selinux_hide_reboot_required">重启生效</string>

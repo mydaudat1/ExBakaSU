@@ -21,6 +21,7 @@
 4. 支持 non-GKI 与 GKI 1.0。
 5. 可调整管理器外观，可自定义 susfs 配置。
 6. 多管理器支持，默认支持使用 [官方KernelSU](https://github.com/tiann/KernelSU)/[KOWSU](https://github.com/KOWX712/KernelSU) 作为管理器与 BakaSU 内核共同工作
+7. 保护所选分区：驱动阻止对任意所选分区（不限于系统分区）的原始写入，可在管理器或通过 `ksud kernel protect-partitions` 动态开关
 
 ## 兼容状态
 

@@ -51,9 +51,9 @@ extra["androidTargetCompatibility"] = JavaVersion.VERSION_21
 extra["managerVersionCode"] = 30000 + getGitCommitCount() + 700
 extra["managerVersionName"] = getGitDescribe()
 extra["isPrBuild"] = project.findProperty("IS_PR_BUILD")?.toString()?.toBoolean() ?: false
-extra["defaultManagerPackageName"] = "com.resukisu.resukisu"
+extra["defaultManagerPackageName"] = "moe.bakasu.ex"
 extra["managerPackageName"] = project.findProperty("KSU_PACKAGE_NAME")?.toString() ?: extra["defaultManagerPackageName"]
-extra["defaultManagerAppName"] = if (extra["isPrBuild"] == true) "BakaSU PR" else "BakaSU"
+extra["defaultManagerAppName"] = if (extra["isPrBuild"] == true) "ExBakaSU PR" else "ExBakaSU"
 extra["managerName"] = project.findProperty("KSU_NAME")?.toString() ?: extra["defaultManagerAppName"]
 
 val isSpoofedBuild = project.findProperty("IS_SPOOFED_BUILD")?.toString()?.toBoolean() ?: false
@@ -149,7 +149,7 @@ subprojects {
                     }
                     // Installed Mobile Managers still match the flavorless filename.
                     val deviceSegment = if (device == "wear") "-wear" else ""
-                    output.outputFileName.set("BakaSU_${managerVersionName}_$managerVersionCode$deviceSegment$abiSegment-${variant.buildType}.apk")
+                    output.outputFileName.set("ExBakaSU_${managerVersionName}_$managerVersionCode$deviceSegment$abiSegment-${variant.buildType}.apk")
                 }
             }
         }

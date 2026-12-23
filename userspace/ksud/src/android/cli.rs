@@ -9,7 +9,7 @@ use crate::{
     android::{
         debug, dynamic_manager, feature, init_event, ksucalls,
         module::{self, module_config, regenerate_preinit},
-        profile, sepolicy, su, sulog, susfs, uapi, umount_config, utils,
+        profile, protect_partitions, sepolicy, su, sulog, susfs, uapi, umount_config, utils,
     },
     anykernel3::{self, Slot},
     apk_sign, assets,
@@ -113,7 +113,7 @@ enum Commands {
 
     /// Uninstall KernelSU modules and itself(LKM Only)
     Uninstall {
-        #[arg(long, default_value_t = String::from("com.resukisu.resukisu"))]
+        #[arg(long, default_value_t = String::from(defs::DEFAULT_PACKAGE_NAME))]
         package_name: String,
     },
 
@@ -481,7 +481,7 @@ enum Profile {
 enum Feature {
     /// Get feature value and support status
     Get {
-        /// Feature ID or name (su_compat, kernel_umount, sulog, adb_root, selinux_hide, shell_su_adb_only)
+        /// Feature ID or name (su_compat, kernel_umount, sulog, adb_root, selinux_hide, shell_su_adb_only, protect_partitions)
         id: String,
         /// Read from config file
         #[arg(long, default_value_t = false)]
@@ -501,7 +501,7 @@ enum Feature {
 
     /// Check feature status (supported/unsupported/managed/forced)
     Check {
-        /// Feature ID or name (su_compat, kernel_umount, sulog, adb_root, selinux_hide, shell_su_adb_only)
+        /// Feature ID or name (su_compat, kernel_umount, sulog, adb_root, selinux_hide, shell_su_adb_only, protect_partitions)
         id: String,
     },
 
@@ -531,6 +531,33 @@ enum Kernel {
     },
     /// Notify that module is mounted
     NotifyModuleMounted,
+    /// Manage partitions protected from raw writes
+    /// (KSU_FEATURE_PROTECT_PARTITIONS)
+    #[command(name = "protect-partitions")]
+    ProtectPartitions {
+        #[command(subcommand)]
+        command: ProtectPartitionsOp,
+    },
+}
+
+#[derive(clap::Subcommand, Debug)]
+enum ProtectPartitionsOp {
+    /// List every partition on the device with its selection state
+    /// (name, path, major:minor, size, selected; tab-separated)
+    List,
+    /// Show the selection currently held by the driver
+    Get,
+    /// Replace the selection. Entries are by-name names (boot, vbmeta,
+    /// persist, ...), device names (sda1, dm-0, ...), or full paths.
+    /// Any partition may be selected, not just system partitions.
+    Set {
+        /// partitions to protect
+        partitions: Vec<String>,
+    },
+    /// Clear the selection
+    Clear,
+    /// Re-apply the persisted selection to the driver
+    Apply,
 }
 
 #[derive(clap::Subcommand, Debug)]
@@ -950,6 +977,25 @@ pub fn run() -> Result<()> {
                 ksucalls::report_module_mounted();
                 Ok(())
             }
+            Kernel::ProtectPartitions { command } => match command {
+                ProtectPartitionsOp::List => protect_partitions::print_partitions(),
+                ProtectPartitionsOp::Get => protect_partitions::print_current(),
+                ProtectPartitionsOp::Set { partitions } => {
+                    let count = protect_partitions::set_selection(&partitions)?;
+                    println!("{count} partition(s) selected for protection");
+                    Ok(())
+                }
+                ProtectPartitionsOp::Clear => {
+                    protect_partitions::clear_selection()?;
+                    println!("Protected partition selection cleared");
+                    Ok(())
+                }
+                ProtectPartitionsOp::Apply => {
+                    let count = protect_partitions::apply_saved()?;
+                    println!("{count} partition(s) selected for protection");
+                    Ok(())
+                }
+            },
         },
         Commands::Initrc { command } => match command {
             Initrc::Refresh => regenerate_preinit(),

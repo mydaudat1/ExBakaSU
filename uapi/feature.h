@@ -10,6 +10,11 @@ enum ksu_feature_id {
     KSU_FEATURE_SELINUX_HIDE = 4,
     // 5 was webview_zygote_umount (v3.3.0), keep it unused so stale configs don't apply
     KSU_FEATURE_SHELL_SU_ADB_ONLY = 6,
+    // Block raw writes to the partitions selected via
+    // KSU_IOCTL_MANAGE_PROTECTED_PARTITIONS. The feature value is the
+    // master switch (0/1); the partition list itself is managed with the
+    // dedicated ioctl so any number of partitions can be selected.
+    KSU_FEATURE_PROTECT_PARTITIONS = 7,
 
     KSU_FEATURE_MAX
 };

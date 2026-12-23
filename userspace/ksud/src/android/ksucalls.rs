@@ -322,6 +322,95 @@ pub fn set_feature(feature_id: u32, value: u64) -> Result<()> {
     Ok(())
 }
 
+/// One partition selected for KSU_FEATURE_PROTECT_PARTITIONS.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ProtectedPartition {
+    pub major: u32,
+    pub minor: u32,
+    /// Parent whole-disk device; (0, 0) means the device itself.
+    pub disk_major: u32,
+    pub disk_minor: u32,
+    pub name: String,
+}
+
+fn protected_partition_to_uapi(partition: &ProtectedPartition) -> uapi::ksu_protected_partition {
+    let mut entry = uapi::ksu_protected_partition {
+        major: partition.major,
+        minor: partition.minor,
+        disk_major: partition.disk_major,
+        disk_minor: partition.disk_minor,
+        name: [0; 64],
+    };
+    for (dst, src) in entry.name.iter_mut().zip(partition.name.bytes()) {
+        *dst = src as std::os::raw::c_char;
+    }
+    entry
+}
+
+/// Replace the driver's protected-partition list (empty clears it).
+/// Takes effect immediately; whether writes are actually blocked is
+/// governed by the protect_partitions feature switch.
+pub fn set_protected_partitions(partitions: &[ProtectedPartition]) -> Result<()> {
+    let mut entries: Vec<uapi::ksu_protected_partition> =
+        partitions.iter().map(protected_partition_to_uapi).collect();
+    let mut cmd = uapi::ksu_manage_protected_partitions_cmd {
+        operation: uapi::KSU_PROTECT_PARTITIONS_SET_RUST,
+        reserved: [0; 3],
+        count: entries.len() as u32,
+        entries: entries.as_mut_ptr() as u64,
+    };
+    ksuctl(
+        uapi::KSU_IOCTL_MANAGE_PROTECTED_PARTITIONS_RUST,
+        &raw mut cmd,
+    )?;
+    Ok(())
+}
+
+/// Read the driver's current protected-partition list.
+#[allow(clippy::unnecessary_cast)] // c_char signedness differs per arch
+pub fn get_protected_partitions() -> Result<Vec<ProtectedPartition>> {
+    let mut entries = vec![
+        uapi::ksu_protected_partition {
+            major: 0,
+            minor: 0,
+            disk_major: 0,
+            disk_minor: 0,
+            name: [0; 64],
+        };
+        uapi::KSU_PROTECTED_PARTITIONS_MAX_RUST as usize
+    ];
+    let mut cmd = uapi::ksu_manage_protected_partitions_cmd {
+        operation: uapi::KSU_PROTECT_PARTITIONS_GET_RUST,
+        reserved: [0; 3],
+        count: entries.len() as u32,
+        entries: entries.as_mut_ptr() as u64,
+    };
+    ksuctl(
+        uapi::KSU_IOCTL_MANAGE_PROTECTED_PARTITIONS_RUST,
+        &raw mut cmd,
+    )?;
+    entries.truncate(cmd.count as usize);
+    Ok(entries
+        .iter()
+        .map(|entry| {
+            let name_bytes: Vec<u8> = entry
+                .name
+                .iter()
+                .take_while(|&&c| c != 0)
+                // c_char is u8 on aarch64 but i8 on x86_64.
+                .map(|&c| c as u8)
+                .collect();
+            ProtectedPartition {
+                major: entry.major,
+                minor: entry.minor,
+                disk_major: entry.disk_major,
+                disk_minor: entry.disk_minor,
+                name: String::from_utf8_lossy(&name_bytes).into_owned(),
+            }
+        })
+        .collect())
+}
+
 pub fn get_wrapped_fd(fd: RawFd) -> Result<RawFd> {
     let mut cmd = uapi::ksu_get_wrapper_fd_cmd {
         fd: fd as u32,

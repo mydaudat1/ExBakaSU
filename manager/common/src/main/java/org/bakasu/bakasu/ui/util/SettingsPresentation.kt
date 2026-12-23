@@ -84,6 +84,14 @@ class SettingsPresentation(
         visible = status.isFullFeatured,
         featureStatus = state.shellSuAdbOnlyStatus,
     )
+    val protectPartitions = SettingPresentation(
+        R.string.settings_protect_partitions,
+        R.string.settings_protect_partitions_summary,
+        state.isProtectPartitionsEnabled,
+        SettingsUiAction::SetProtectPartitions,
+        visible = status.isFullFeatured,
+        featureStatus = state.protectPartitionsStatus,
+    )
     val kernelUmount = SettingPresentation(
         R.string.settings_kernel_umount,
         R.string.settings_kernel_umount_summary,

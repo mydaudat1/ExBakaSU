@@ -575,6 +575,15 @@
     <string name="repo_select_repository">Chọn kho</string>
     <string name="settings_shell_su_adb_only">Hạn chế shell root với ADB</string>
     <string name="settings_shell_su_adb_only_summary">Bật các kiểm tra bổ sung cho shell: Chỉ các tiến trình shell được khởi tạo bởi adbd hoặc tiến trình root KernelSU mới có thể có quyền truy cập root</string>
+    <string name="settings_protect_partitions">Protect selected partitions</string>
+    <string name="settings_protect_partitions_summary">Driver chặn ghi thô vào các phân vùng đã chọn, kể cả từ root, công cụ flash và OTA</string>
+    <string name="protect_partitions_manager">Chọn phân vùng</string>
+    <string name="protect_partitions_manager_summary">Chọn bất kỳ phân vùng nào để bảo vệ, không chỉ phân vùng hệ thống</string>
+    <string name="protect_partitions_warning">Khi bảo vệ đang bật, mở phân vùng đã chọn để ghi, ghi trực tiếp vào nó, hoặc gửi ioctl chỉnh sửa (discard, zeroout, sửa bảng phân vùng) sẽ thất bại với lỗi read-only, kể cả root. Hãy tắt bảo vệ trước khi flash hoặc cập nhật phân vùng đã chọn. Ghi qua filesystem đã mount không bị ảnh hưởng.</string>
+    <string name="protect_partitions_search">Tìm phân vùng</string>
+    <string name="protect_partitions_selected_count">Đã chọn %1$d</string>
+    <string name="protect_partitions_saved">Đã lưu lựa chọn phân vùng</string>
+    <string name="protect_partitions_empty">Không tìm thấy phân vùng</string>
     <string name="module_flash_complete">Mô-đun đã được flash</string>
     <string name="kernel_flash_complete">Kernel đã được flash</string>
     <string name="patch_complete">Vá hoàn tất</string>

@@ -19,7 +19,7 @@ class ManagerUpdateRepository(
     private companion object {
         const val UPDATE_CALL_TIMEOUT_SECONDS = 8L
         const val TAG = "ManagerUpdateRepository"
-        const val REPOSITORY = "Baka-SU/BakaSU"
+        const val REPOSITORY = "mydaudat1/ExBakaSU"
         const val WORKFLOW_FILE = "build-manager.yml"
         const val BRANCH = "main"
 
@@ -35,7 +35,7 @@ class ManagerUpdateRepository(
     private val releaseArtifact = if (device == ManagerDevice.WEAR) "Wear-Manager-release" else "Manager-release"
 
     private val managerApkPattern = Regex(
-        "^BakaSU_(.+)_(\\d+)-(?:(mobile|wear)-)?(arm64-v8a|armeabi-v7a|x86_64|riscv64|universal)-release\\.apk$",
+        "^ExBakaSU_(.+)_(\\d+)-(?:(mobile|wear)-)?(arm64-v8a|armeabi-v7a|x86_64|riscv64|universal)-release\\.apk$",
     )
     private val commitCountLinkPattern = Regex("""[?&]page=(\d+)>; rel="last"""")
 
@@ -89,7 +89,7 @@ class ManagerUpdateRepository(
             versionCode = versionCode,
             versionName = headSha.take(SHORT_SHA_LENGTH),
             abi = preferredAbi,
-            fileName = "BakaSU_${headSha.take(SHORT_SHA_LENGTH)}_" +
+            fileName = "ExBakaSU_${headSha.take(SHORT_SHA_LENGTH)}_" +
                 "$versionCode-$flavorSegment$preferredAbi-release.apk",
             source = ManagerApkSource.NightlyArtifact(
                 url = "https://nightly.link/$REPOSITORY/actions/runs/$runId/$releaseArtifact.zip",

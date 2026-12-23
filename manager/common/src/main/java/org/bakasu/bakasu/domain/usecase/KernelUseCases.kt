@@ -1,6 +1,7 @@
 package org.bakasu.bakasu.domain.usecase
 
 import org.bakasu.bakasu.data.kernel.KernelRepository
+import org.bakasu.bakasu.data.shell.KsuCliRepository
 
 class GetKernelStatusUseCase(private val repository: KernelRepository) {
     suspend operator fun invoke() = repository.getStatus()
@@ -24,6 +25,18 @@ class SetKernelUmountEnabledUseCase(private val repository: KernelRepository) {
 
 class SetShellSuAdbOnlyEnabledUseCase(private val repository: KernelRepository) {
     suspend operator fun invoke(enabled: Boolean) = repository.setShellSuAdbOnlyEnabled(enabled)
+}
+
+class SetProtectPartitionsEnabledUseCase(private val repository: KernelRepository) {
+    suspend operator fun invoke(enabled: Boolean) = repository.setProtectPartitionsEnabled(enabled)
+}
+
+class GetProtectablePartitionsUseCase(private val repository: KsuCliRepository) {
+    suspend operator fun invoke() = repository.getProtectablePartitions()
+}
+
+class SetProtectedPartitionsUseCase(private val repository: KsuCliRepository) {
+    suspend operator fun invoke(names: List<String>) = repository.setProtectedPartitions(names)
 }
 
 class ConfigureSuLogUseCase(private val repository: KernelRepository) {
