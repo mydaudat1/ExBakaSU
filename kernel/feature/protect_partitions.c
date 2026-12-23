@@ -48,9 +48,9 @@
  *
  * A write to the parent whole-disk device of a selected partition is
  * refused as well, because it would overwrite the partition. Selecting
- * a whole disk protects the disk node itself; select its partitions too
- * to also refuse writes through the partition nodes (the manager does
- * this expansion when a whole disk is picked).
+ * a whole disk protects the disk node itself; ksud expands a whole-disk
+ * selection to the disk plus all of its partitions before pushing the
+ * list here, so writes through the partition nodes are refused too.
  *
  * Deliberately out of scope: writes through a filesystem mounted on the
  * partition (protecting e.g. userdata must not break the running

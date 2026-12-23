@@ -144,7 +144,14 @@ pub fn list_partitions() -> Result<Vec<PartitionInfo>> {
 /// to the driver's (major, minor, label) form plus the identifier to
 /// persist. The persisted form is re-resolved on every boot, so device
 /// numbers may change between boots.
-fn resolve(identifier: &str) -> Result<(ksucalls::ProtectedPartition, String)> {
+///
+/// Selecting a whole disk expands to the disk plus every partition on
+/// it: the driver blocks writes to the disk node and to each selected
+/// partition node, so protecting only the disk would still let a raw
+/// write through a partition node modify the disk. Only the original
+/// identifier is persisted, so the expansion is re-derived (and picks
+/// up partition-table changes) on every apply.
+fn resolve(identifier: &str) -> Result<(Vec<ksucalls::ProtectedPartition>, String)> {
     if identifier.is_empty() || identifier.chars().any(char::is_whitespace) {
         bail!("invalid partition name: {identifier:?}");
     }
@@ -172,16 +179,72 @@ fn resolve(identifier: &str) -> Result<(ksucalls::ProtectedPartition, String)> {
     } else {
         identifier.to_string()
     };
-    Ok((
-        ksucalls::ProtectedPartition {
+    let mut partitions = vec![ksucalls::ProtectedPartition {
+        major,
+        minor,
+        disk_major,
+        disk_minor,
+        name: label,
+    }];
+    if disk_major == 0 && disk_minor == 0 {
+        partitions.extend(child_partitions(path, major, minor));
+    }
+    Ok((partitions, identifier.to_string()))
+}
+
+/// Every partition of the whole disk at `path`, via sysfs: partition
+/// devices appear as child directories of the disk's sysfs directory
+/// and carry a `partition` file. Empty for partitions themselves and
+/// for stacked devices (dm, loop), which have no partition children.
+fn child_partitions(
+    path: &Path,
+    disk_major: u32,
+    disk_minor: u32,
+) -> Vec<ksucalls::ProtectedPartition> {
+    let mut children = Vec::new();
+    let Ok(canonical) = fs::canonicalize(path) else {
+        return children;
+    };
+    let Some(device_name) = canonical.file_name().and_then(|n| n.to_str()) else {
+        return children;
+    };
+    let sysfs = PathBuf::from(format!("/sys/class/block/{device_name}"));
+    if sysfs.join("partition").exists() {
+        return children;
+    }
+    let Ok(sysfs) = fs::canonicalize(&sysfs) else {
+        return children;
+    };
+    let Ok(entries) = fs::read_dir(&sysfs) else {
+        return children;
+    };
+    for entry in entries.flatten() {
+        let child = entry.path();
+        if !child.join("partition").exists() {
+            continue;
+        }
+        let Some(name) = child.file_name().and_then(|n| n.to_str()) else {
+            continue;
+        };
+        let Ok(dev) = fs::read_to_string(child.join("dev")) else {
+            continue;
+        };
+        let Some((major, minor)) = dev.trim().split_once(':') else {
+            continue;
+        };
+        let (Ok(major), Ok(minor)) = (major.parse(), minor.parse()) else {
+            continue;
+        };
+        children.push(ksucalls::ProtectedPartition {
             major,
             minor,
             disk_major,
             disk_minor,
-            name: label,
-        },
-        identifier.to_string(),
-    ))
+            name: name.to_string(),
+        });
+    }
+    children.sort_by(|a, b| a.name.cmp(&b.name));
+    children
 }
 
 /// Device number of the whole disk containing the partition at `path`,
@@ -235,9 +298,15 @@ pub fn set_selection(identifiers: &[String]) -> Result<usize> {
     let mut saved = Vec::new();
     let mut seen = HashSet::new();
     for identifier in identifiers {
-        let (partition, saved_id) = resolve(identifier)?;
-        if seen.insert((partition.major, partition.minor)) {
-            partitions.push(partition);
+        let (resolved, saved_id) = resolve(identifier)?;
+        let mut added = false;
+        for partition in resolved {
+            if seen.insert((partition.major, partition.minor)) {
+                partitions.push(partition);
+                added = true;
+            }
+        }
+        if added {
             saved.push(saved_id);
         }
     }
@@ -267,9 +336,11 @@ pub fn apply_saved() -> Result<usize> {
     let mut seen = HashSet::new();
     for identifier in &saved {
         match resolve(identifier) {
-            Ok((partition, _)) => {
-                if seen.insert((partition.major, partition.minor)) {
-                    partitions.push(partition);
+            Ok((resolved, _)) => {
+                for partition in resolved {
+                    if seen.insert((partition.major, partition.minor)) {
+                        partitions.push(partition);
+                    }
                 }
             }
             Err(err) => {
