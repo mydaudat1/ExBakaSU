@@ -75,12 +75,32 @@ fn partition_sizes() -> HashMap<(u32, u32), u64> {
 /// dm partitions, external cards, ...), deduplicated by device number.
 pub fn list_partitions() -> Result<Vec<PartitionInfo>> {
     let sizes = partition_sizes();
-    let saved: HashSet<String> = load_saved().unwrap_or_default().into_iter().collect();
-    let kernel_selected: HashSet<(u32, u32)> = ksucalls::get_protected_partitions()
-        .unwrap_or_default()
-        .iter()
-        .map(|p| (p.major, p.minor))
-        .collect();
+    let saved_list = load_saved().unwrap_or_default();
+    let saved: HashSet<String> = saved_list.iter().cloned().collect();
+    // The persisted selection is what the manager edits, so it decides
+    // the `selected` flag: resolve each saved identifier to its own
+    // device only, without the whole-disk expansion. Using the
+    // driver's list here would mark every partition of a selected
+    // whole disk as individually selected, and saving from the
+    // manager would then persist all of them one by one (after which
+    // unselecting the disk no longer unprotects its partitions).
+    // Only fall back to the driver's list when nothing is persisted
+    // (e.g. the config file was removed while protection is active).
+    let selected_devices: HashSet<(u32, u32)> = if saved_list.is_empty() {
+        ksucalls::get_protected_partitions()
+            .unwrap_or_default()
+            .iter()
+            .map(|p| (p.major, p.minor))
+            .collect()
+    } else {
+        saved_list
+            .iter()
+            .filter_map(|identifier| {
+                let path = resolve_path(identifier).ok()?;
+                block_device_number(&path).ok()
+            })
+            .collect()
+    };
 
     let mut partitions: Vec<PartitionInfo> = Vec::new();
     let mut seen: HashSet<(u32, u32)> = HashSet::new();
@@ -96,7 +116,7 @@ pub fn list_partitions() -> Result<Vec<PartitionInfo>> {
                 continue;
             }
             partitions.push(PartitionInfo {
-                selected: saved.contains(&name) || kernel_selected.contains(&(major, minor)),
+                selected: saved.contains(&name) || selected_devices.contains(&(major, minor)),
                 size_bytes: sizes.get(&(major, minor)).copied(),
                 name,
                 path,
@@ -126,7 +146,7 @@ pub fn list_partitions() -> Result<Vec<PartitionInfo>> {
                 .find(|p| p.exists())
                 .unwrap_or_else(|| PathBuf::from(format!("/dev/block/{name}")));
             partitions.push(PartitionInfo {
-                selected: saved.contains(&name) || kernel_selected.contains(&(major, minor)),
+                selected: saved.contains(&name) || selected_devices.contains(&(major, minor)),
                 size_bytes: sizes.get(&(major, minor)).copied(),
                 name,
                 path,
@@ -138,6 +158,27 @@ pub fn list_partitions() -> Result<Vec<PartitionInfo>> {
 
     partitions.sort_by(|a, b| a.name.cmp(&b.name));
     Ok(partitions)
+}
+
+/// Locate the device node for a selection entry (by-name name,
+/// device name, or full path).
+fn resolve_path(identifier: &str) -> Result<PathBuf> {
+    if identifier.is_empty() || identifier.chars().any(char::is_whitespace) {
+        bail!("invalid partition name: {identifier:?}");
+    }
+    let candidates: Vec<PathBuf> = if identifier.contains('/') {
+        vec![PathBuf::from(identifier)]
+    } else {
+        vec![
+            PathBuf::from(format!("{BY_NAME_DIR}/{identifier}")),
+            PathBuf::from(format!("/dev/block/{identifier}")),
+            PathBuf::from(format!("/dev/{identifier}")),
+        ]
+    };
+    candidates
+        .into_iter()
+        .find(|p| p.exists())
+        .with_context(|| format!("partition {identifier} not found"))
 }
 
 /// Resolve a selection entry (by-name name, device name, or full path)
@@ -152,24 +193,9 @@ pub fn list_partitions() -> Result<Vec<PartitionInfo>> {
 /// identifier is persisted, so the expansion is re-derived (and picks
 /// up partition-table changes) on every apply.
 fn resolve(identifier: &str) -> Result<(Vec<ksucalls::ProtectedPartition>, String)> {
-    if identifier.is_empty() || identifier.chars().any(char::is_whitespace) {
-        bail!("invalid partition name: {identifier:?}");
-    }
-    let candidates: Vec<PathBuf> = if identifier.contains('/') {
-        vec![PathBuf::from(identifier)]
-    } else {
-        vec![
-            PathBuf::from(format!("{BY_NAME_DIR}/{identifier}")),
-            PathBuf::from(format!("/dev/block/{identifier}")),
-            PathBuf::from(format!("/dev/{identifier}")),
-        ]
-    };
-    let path = candidates
-        .iter()
-        .find(|p| p.exists())
-        .with_context(|| format!("partition {identifier} not found"))?;
-    let (major, minor) = block_device_number(path)?;
-    let (disk_major, disk_minor) = parent_disk_number(path).unwrap_or((0, 0));
+    let path = resolve_path(identifier)?;
+    let (major, minor) = block_device_number(&path)?;
+    let (disk_major, disk_minor) = parent_disk_number(&path).unwrap_or((0, 0));
 
     // Label shown in kernel logs / listings: prefer the by-name name.
     let label = if identifier.contains('/') {
@@ -187,7 +213,7 @@ fn resolve(identifier: &str) -> Result<(Vec<ksucalls::ProtectedPartition>, Strin
         name: label,
     }];
     if disk_major == 0 && disk_minor == 0 {
-        partitions.extend(child_partitions(path, major, minor));
+        partitions.extend(child_partitions(&path, major, minor));
     }
     Ok((partitions, identifier.to_string()))
 }
@@ -299,14 +325,17 @@ pub fn set_selection(identifiers: &[String]) -> Result<usize> {
     let mut seen = HashSet::new();
     for identifier in identifiers {
         let (resolved, saved_id) = resolve(identifier)?;
-        let mut added = false;
         for partition in resolved {
             if seen.insert((partition.major, partition.minor)) {
                 partitions.push(partition);
-                added = true;
             }
         }
-        if added {
+        // Persist every explicit selection, even one already covered
+        // by an earlier whole-disk expansion: dropping it would make
+        // the saved selection depend on argument order, and removing
+        // the disk later would silently unprotect a partition the
+        // user had also selected on its own.
+        if !saved.contains(&saved_id) {
             saved.push(saved_id);
         }
     }
